@@ -104,6 +104,15 @@
   .copied{color:var(--accent); font-family:'DM Mono',monospace; font-size:12px; text-align:center; margin-top:12px; min-height:16px; letter-spacing:.05em;}
 
   .footnote{color:var(--faint); font-size:12px; margin-top:26px; text-align:center; line-height:1.5;}
+
+  .slider{margin-top:8px;}
+  .slider .pole{color:var(--muted); font-size:14px; line-height:1.35;}
+  .slider .pole.right{text-align:right; margin-top:16px;}
+  .slider .scale{display:flex; gap:10px; margin:16px 0; justify-content:space-between;}
+  .slider .dot{flex:1; aspect-ratio:1; max-width:60px; border-radius:50%; background:var(--panel); border:1px solid var(--line2); color:var(--muted); font-family:'DM Mono',monospace; font-size:15px; display:flex; align-items:center; justify-content:center; transition:border-color .15s, background .15s, color .15s, transform .05s;}
+  .slider .dot:hover{background:var(--panel2); border-color:var(--accent); color:var(--ink);}
+  .slider .dot:active{transform:scale(.96);}
+  .slider .dot:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
 </style>
 </head>
 <body>
@@ -8060,8 +8069,10 @@
   for (const q of moduleQuestions) plModScoring[q.id] = scoring[q.id];
   var PL_FP = makeFpEngine(teamDims, plModScoring, moduleQuestions);
   function normQ(q) {
-    if (q.options && q.options.length)
+    if (q.type === "choice" && q.options && q.options.length)
       return { id: q.id, type: "choice", question: q.question, options: q.options.map((o) => ({ key: o.value, label: o.label })) };
+    if (q.type === "slider")
+      return { id: q.id, type: "slider", question: q.question, left: q.left, right: q.right };
     return { id: q.id, type: "binary", question: q.question, left: q.left, right: q.right };
   }
   var CORE_QS = coreQuestions.map(normQ);
@@ -8112,12 +8123,21 @@ function renderQuiz(){
   var pct = Math.round(state.qi / total * 100);
   var opts = "";
   if(q.type === "choice") q.options.forEach(function(o){ opts += '<button class="btn" data-k="'+o.key+'">'+o.label+'</button>'; });
+  else if(q.type === "slider"){
+    opts = '<div class="slider">'+
+      '<div class="pole">'+q.left+'</div>'+
+      '<div class="scale">'+
+        [1,2,3,4,5].map(function(n){ return '<button class="dot" data-k="'+n+'">'+n+'</button>'; }).join("")+
+      '</div>'+
+      '<div class="pole right">'+q.right+'</div>'+
+    '</div>';
+  }
   else { opts += '<button class="btn" data-k="left">'+q.left+'</button>'; opts += '<button class="btn" data-k="right">'+q.right+'</button>'; }
   var kicker = state.qi === 0
     ? '<p class="footnote" style="margin:0 0 20px; text-align:left; color:var(--muted)">Answer honestly. At the end you\'ll see two results and pick the one that fits.</p>'
     : '';
   h('<div>'+kicker+'<div class="prog"><span class="count">'+(state.qi+1)+' / '+total+'</span><span class="bar"><i style="width:'+pct+'%"></i></span></div><h2 class="q">'+q.question+'</h2>'+opts+'</div>');
-  Array.prototype.forEach.call(document.querySelectorAll(".btn"), function(b){
+  Array.prototype.forEach.call(document.querySelectorAll(".btn, .dot"), function(b){
     b.onclick = function(){
       state.answers[q.id] = b.getAttribute("data-k");
       if(state.qi < ALL_QS.length - 1){ state.qi++; render(); }
